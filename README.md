@@ -20,7 +20,7 @@ _My solutions to the 2026 edition of [Advent of Code](https://adventofcode.com/2
 |:---:|:---:|
 | **[01](https://adventofcode.com/2026/day/1)** | [solution](src/main/scala/adventofcode/solutions/Day01.scala) |
 | **[02](https://adventofcode.com/2026/day/2)** | [solution](src/main/scala/adventofcode/solutions/Day02.scala) |
-| **[03](https://adventofcode.com/2026/day/3)** | [](src/main/scala/adventofcode/solutions/Day03.scala) |
+| **[03](https://adventofcode.com/2026/day/3)** | [solution](src/main/scala/adventofcode/solutions/Day03.scala) |
 | **[04](https://adventofcode.com/2026/day/4)** | [](src/main/scala/adventofcode/solutions/Day04.scala) |
 | **[05](https://adventofcode.com/2026/day/5)** | [](src/main/scala/adventofcode/solutions/Day05.scala) |
 | **[06](https://adventofcode.com/2026/day/6)** | [](src/main/scala/adventofcode/solutions/Day06.scala) |
