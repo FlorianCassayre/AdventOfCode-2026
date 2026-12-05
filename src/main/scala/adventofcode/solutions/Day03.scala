@@ -21,31 +21,19 @@ import adventofcode.Definitions.*
 
   val treeSet = trees.toSet
 
-  val squares = (
+  def squares(rotated: Boolean): Int = (
       for
         t1 <- trees
         t2 <- trees
-        if t1.i < t2.i && t1.j < t2.j
-        if t2.i - t1.i == t2.j - t1.j
-        if treeSet.contains(t1.copy(i = t2.i)) && treeSet.contains(t1.copy(j = t2.j))
+        if t1.i < t2.i && t1.j <= t2.j
+        d = Vec(t1.j - t2.j, t2.i - t1.i)
+        if rotated || d.i * d.j == 0
+        if treeSet.contains(t2 + d) && treeSet.contains(t1 + d)
       yield 1
     ).sum
 
-  part(1) = squares
+  part(1) = squares(rotated = false)
 
-  val squaresRotated = (
-    for
-      t1 <- trees
-      t2 <- trees
-      if t1.i < t2.i && t1.j > t2.j
-      di = t2.i - t1.i
-      dj = t2.j - t1.j
-      t3 = t2 + Vec(-dj, di)
-      t4 = t1 + Vec(-dj, di)
-      if treeSet.contains(t3) && treeSet.contains(t4)
-    yield 1
-  ).sum
-
-  part(2) = squares + squaresRotated
+  part(2) = squares(rotated = true)
 
 }
