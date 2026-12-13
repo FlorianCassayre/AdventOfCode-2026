@@ -1,87 +1,71 @@
 package adventofcode.solutions
 
 import adventofcode.Definitions.*
+import optimus.optimization.model.MPConstraint
 
 import scala.collection.SortedSet
 
 @main def Day07 = Day(7) { (input, part) =>
 
   case class Vec(x: Int, y: Int):
-    infix def +(that: Vec): Vec = Vec(x + that.x, y + that.y)
-    infix def -(that: Vec): Vec = Vec(x - that.x, y - that.y)
-    def mid(that: Vec): Vec = Vec((x + that.x) / 2, (y + that.y) / 2)
-    def symmetry(that: Vec): Vec = that + (that - this)
     override def toString: String = s"$x,$y"
-
-  val Zero = Vec(0, 0)
 
   enum Instruction:
     case At(position: Vec)
     case Offset(vector: Vec, location: String)
     case Between(location1: String, location2: String)
-    case Symmetry(location1: String, location2: String)
   import Instruction.*
-
-  given Ordering[Instruction] = Ordering.by(_ => 0)
 
   extension (instruction: Instruction)
     def dependencies: Set[String] = instruction match
       case At(_) => Set.empty
       case Offset(_, location) => Set(location)
       case Between(location1, location2) => Set(location1, location2)
-      case Symmetry(location1, location2) => Set(location1, location2)
 
-  extension (instruction: Instruction)
-    def evaluated(values: Map[String, Vec]): Vec = instruction match
-      case At(position) => position
-      case Offset(vector, location) => values(location) + vector
-      case Between(location1, location2) => values(location1).mid(values(location2))
-      case Symmetry(location1, location2) => values(location1).symmetry(values(location2))
-
-  extension (instruction: Instruction)
-    def variants(variable: String): Set[(String, Instruction)] = instruction match
-      case at: At => Set.empty
-      case Offset(vector, location) => Set((location, Offset(Zero - vector, variable)))
-      case Between(location1, location2) => Set((location1, Symmetry(variable, location2)), (location2, Symmetry(location1, variable)))
-      case Symmetry(location1, location2) => Set((location1, Between(variable, location2)), (location2, Between(location1, variable)))
-
-  val Shovel = "SHOVEL"
-
-  val originalInstructions = input.toLines.map {
+  val instructions = input.toLines.map {
     case s"$a is $where" =>
       val instruction = where match
         case s"at $x,$y" => At(Vec(x.toInt, y.toInt))
         case s"$x,$y from $b" => Offset(Vec(x.toInt, y.toInt), b)
         case s"between $b and $c" => Between(b, c)
       a -> instruction
-  }.toMap
+  }
 
-  val instructions = originalInstructions.toSet.flatMap((variable, instruction) => instruction.variants(variable) + (variable -> instruction))
-  val instructionsMap = instructions.groupBy((variable, _) => variable).view.mapValues(_.map((_, instruction) => instruction).toSet)
+  import optimus.optimization._
+  import optimus.optimization.enums.SolverLib
+  import optimus.optimization.model.MPFloatVar
+  import optimus.algebra.Int2Const
 
-  val initialSortedSet = SortedSet.from(instructions.map((variable, instruction) => (instruction.dependencies.nonEmpty, variable, instruction)))
+  def optimizeILP: Map[String, Vec] =
+    given MPModel(SolverLib.oJSolver)
+    val rawVariableNames = instructions.flatMap((key, value) => value.dependencies + key)
+    val variablesMap = rawVariableNames.map(_ -> (MPFloatVar(), MPFloatVar())).toMap
+    val elements = Seq(
+      [T] => (t: (T, T)) => t._1,
+      [T] => (t: (T, T)) => t._2,
+    )
+    def toConstraint(variables: Map[String, MPFloatVar], lhsVariableName: String, instruction: Instruction, literal: Vec => Int): MPConstraint =
+      val lhs = variables(lhsVariableName)
+      instruction match
+        case At(position) => add(lhs := literal(position))
+        case Offset(vector, location) => add(lhs := literal(vector) + variables(location))
+        case Between(location1, location2) => add(2 * lhs := variables(location1) + variables(location2))
+    val constraints = elements.flatMap { element =>
+      val actualVariablesMap = variablesMap.view.mapValues(element.apply).toMap
+      instructions.map((name, instruction) =>
+        toConstraint(actualVariablesMap, name, instruction, vec => element(Tuple.fromProductTyped(vec)))
+      )
+    }
+    start()
+    def resolve(variable: MPFloatVar): Int = variable.value.get.round.toInt
+    val result = variablesMap.map { case (name, (vx, vy)) => name -> Vec(resolve(vx), resolve(vy)) }.toMap
+    release()
+    result
 
-  val dependentMap = instructions.flatMap((variable, instruction) => instruction.dependencies.map(_ -> variable)).groupBy((variable, _) => variable).view.mapValues(_.map((_, dependent) => dependent).toSet).toMap
+  val result = optimizeILP
 
-  def solve(remaining: SortedSet[(Boolean, String, Instruction)], values: Map[String, Vec]): Map[String, Vec] = remaining.headOption match
-    case Some(key @ (b, variable, instruction)) =>
-      val tail = remaining - key
-      if values.contains(variable) || b then
-        solve(tail, values)
-      else
-        val value = instruction.evaluated(values)
-        val nextValues = values + (variable -> value)
-        val toUpdate = dependentMap.getOrElse(variable, Set.empty)
-        val updatedRemaining = toUpdate.flatMap(dependency => instructionsMap.getOrElse(dependency, Set.empty).map(dependency -> _))
-          .map((variable, instruction) => (!instruction.dependencies.forall(nextValues.contains), variable, instruction))
-        val nextRemaining = tail -- updatedRemaining.map((b, v, i) => (!b, v, i)) ++ updatedRemaining
-        solve(nextRemaining, nextValues)
-    case None => values
+  part(1) = result("SHOVEL")
 
-  val solved = solve(initialSortedSet, Map.empty)
-
-  part(1) = solved(Shovel)
-
-  part(2) = ??? // solved("X")
+  part(2) = result("X")
 
 }
